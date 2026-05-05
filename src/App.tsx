@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import type { Components } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
 import { answers, chapters, metadata, problems, topics } from "./lib/studyData";
@@ -72,6 +73,22 @@ function groupProblems(items: Problem[]) {
 
 function getProgress(progress: ProgressStore, id: string) {
   return { ...defaultProgress, ...progress[id] };
+}
+
+const inlineMathComponents: Components = {
+  p: ({ children }) => <>{children}</>,
+};
+
+function MathMarkdown({ children, inline = false }: { children: string; inline?: boolean }) {
+  return (
+    <ReactMarkdown
+      components={inline ? inlineMathComponents : undefined}
+      rehypePlugins={[rehypeKatex]}
+      remarkPlugins={[remarkMath]}
+    >
+      {children}
+    </ReactMarkdown>
+  );
 }
 
 function isProgressStore(value: unknown): value is ProgressStore {
@@ -431,7 +448,9 @@ function App() {
                               {problem.starred ? <span className="starred">Starred</span> : null}
                               {itemProgress.flagged ? <Flag size={14} aria-label="Flagged" /> : null}
                             </span>
-                            <span>{problem.title}</span>
+                            <span>
+                              <MathMarkdown inline>{problem.title}</MathMarkdown>
+                            </span>
                           </span>
                           <span className={`answer-chip ${itemAnswer.status}`}>{answerLabel(itemAnswer.status)}</span>
                         </button>
@@ -489,7 +508,7 @@ function ProblemDetail({
             Topic {problem.topicNumber} / Chapter {problem.chapter}
           </div>
           <h2>
-            {problem.id} {problem.title}
+            {problem.id} <MathMarkdown inline>{problem.title}</MathMarkdown>
           </h2>
         </div>
         <div className={`answer-chip ${answer.status}`}>{answerLabel(answer.status)}</div>
@@ -545,7 +564,9 @@ function ProblemDetail({
 
       <section className="problem-statement">
         <h3>Problem</h3>
-        <div>{problem.body}</div>
+        <div className="markdown-problem">
+          <MathMarkdown>{problem.body}</MathMarkdown>
+        </div>
       </section>
 
       <section className="answer-section">

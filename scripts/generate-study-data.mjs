@@ -188,6 +188,48 @@ function summarize(text, fallback) {
   return firstSentence.length > 120 ? `${firstSentence.slice(0, 117).trim()}...` : firstSentence;
 }
 
+function formatAsymptoticInner(inner) {
+  return inner
+    .replace(/\blg\b/g, "\\lg")
+    .replace(/\blog\b/g, "\\log")
+    .replace(/\b2n\b/g, "2^n")
+    .replace(/\b22n\b/g, "2^{2n}")
+    .replace(/\b([nVE])([2-9])\b/g, "$1^$2")
+    .replace(/\b([nVE])1\+[ϵε]/g, "$1^{1+\\epsilon}")
+    .replace(/\bnπ/g, "n^{\\alpha}");
+}
+
+function formatTextbookMath(text) {
+  return text
+    .replace(/\bO\(nk \+ n lg\(n\/k\)\)/g, "$O(nk + n \\lg(n/k))$")
+    .replace(/(^|[^$\w\\])Θ\(nk \+ n lg\(n\/k\)\)/g, "$1$\\Theta(nk + n \\lg(n/k))$")
+    .replace(/(^|[^$\w\\])Θ\(n lg\(n\/k\)\)/g, "$1$\\Theta(n \\lg(n/k))$")
+    .replace(/\bO\(\(V \+ E\) lg W\)/g, "$O((V + E) \\lg W)$")
+    .replace(/(^|[^$\w\\])([OΘΩ])\(([^()\n$]+)\)/g, (_, prefix, notation, inner) => {
+      const macro = notation === "Θ" ? "\\Theta" : notation === "Ω" ? "\\Omega" : "O";
+      return `${prefix}$${macro}(${formatAsymptoticInner(inner.trim())})$`;
+    })
+    .replace(/\b(\d*)n([2-9])\b/g, (_, coefficient, exponent) => `$${coefficient}n^${exponent}$`)
+    .replace(/\bc([mn])([2-9])\b/g, (_, variable, exponent) => `$c${variable}^${exponent}$`)
+    .replace(/(p\(n\) = \$(?:O|\\Omega|\\Theta)\()nk(\)\$)/g, "$1n^k$2")
+    .replace(/(p\(n\) = [oω]\()nk(\))/g, "$1n^k$2")
+    .replace(/implicit in the \$O\(nk\)\$/g, "implicit in the $O(n^k)$")
+    .replace(/\$\\Theta\(V1\+[ϵε]\)\$/g, "$\\Theta(V^{1+\\epsilon})$")
+    .replace(/\$\\Theta\(nπ\)\$/g, "$\\Theta(n^{\\alpha})$")
+    .replace(/\b([mn])×\1\b/g, "$$$1\\times $1$$")
+    .replace(/\bm ≤ n2\b/g, "$m \\leq n^2$")
+    .replace(/\b2⌊lg ([A-Za-z])⌋\b/g, "$2^{\\lfloor \\lg $1 \\rfloor}$")
+    .replace(/\b([wδ])([1-9k])\(([^)\n]+)\)/g, "$$$1_$2($3)$$")
+    .replace(/\b([wδ])i([−-])1\(([^)\n]+)\)/g, "$$$1_{i-1}($3)$$")
+    .replace(/\bδ([1-9k])\(([^)\n]+)\)/g, "$$\\delta_$1($2)$$")
+    .replace(/\bδi([−-])1\(([^)\n]+)\)/g, "$$\\delta_{i-1}($2)$$")
+    .replace(/\bδi\(([^)\n]+)\)/g, "$$\\delta_i($1)$$")
+    .replace(/\bwi([−-])1\(([^)\n]+)\)/g, "$$w_{i-1}($2)$$")
+    .replace(/\bwi\(([^)\n]+)\)/g, "$$w_i($1)$$")
+    .replace(/\bwk\(([^)\n]+)\)/g, "$$w_k($1)$$")
+    .replace(/\b2k[–-]i\b/g, "$2^{k-i}$");
+}
+
 function cleanBody(lines) {
   const cleaned = [];
   let previousBlank = true;
@@ -207,7 +249,7 @@ function cleanBody(lines) {
     previousBlank = blank;
   }
 
-  return cleaned.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return formatTextbookMath(cleaned.join("\n").replace(/\n{3,}/g, "\n\n").trim());
 }
 
 function detectFigureReference(text) {
@@ -268,7 +310,7 @@ function parseProblemsFromPdf() {
       sectionNumber: currentProblem.sectionNumber,
       itemNumber: currentProblem.itemNumber,
       type: currentProblem.type,
-      title,
+      title: formatTextbookMath(title),
       body,
       sourcePage: currentProblem.sourcePage,
       starred: currentProblem.starred,
@@ -358,7 +400,25 @@ async function ensureAnswerRepo() {
 
   if (!existsSync(answerDocsDir)) {
     await fs.mkdir(answerExtractDir, { recursive: true });
-    run("unzip", ["-q", "-o", answerZipPath, "-d", answerExtractDir], { stdio: "inherit", encoding: "buffer" });
+    try {
+      run("unzip", ["-q", "-o", answerZipPath, "-d", answerExtractDir], { stdio: "inherit", encoding: "buffer" });
+    } catch (error) {
+      if (process.platform !== "win32" || error?.code !== "ENOENT") {
+        throw error;
+      }
+
+      run(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-Command",
+          "& { param($zip, $dest) Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force }",
+          answerZipPath,
+          answerExtractDir,
+        ],
+        { stdio: "inherit", encoding: "buffer" },
+      );
+    }
   }
 
   const sourceImgDir = path.join(answerDocsDir, "img");
@@ -606,7 +666,7 @@ async function importAnswers(problems) {
     }
 
     const repoRelativePath = sourcePath && sourcePath.startsWith(answerDocsDir)
-      ? path.relative(answerRepoDir, sourcePath)
+      ? path.relative(answerRepoDir, sourcePath).replaceAll(path.sep, "/")
       : null;
 
     const normalizedMarkdown = markdown === null ? null : rewriteAnswerMarkdown(markdown);
@@ -619,7 +679,7 @@ async function importAnswers(problems) {
     let finalMarkdown = status === "available" ? normalizedMarkdown : "";
     let finalSourcePath = repoRelativePath;
     let finalSourceUrl = repoRelativePath
-      ? `https://github.com/icefox-saber/CLRS/blob/main/${repoRelativePath.replaceAll(path.sep, "/")}`
+      ? `https://github.com/icefox-saber/CLRS/blob/main/${repoRelativePath}`
       : null;
 
     if (status !== "available") {

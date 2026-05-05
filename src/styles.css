@@ -581,10 +581,8 @@ select {
   border-radius: 8px;
   background: #fbfcfe;
   color: #1f2937;
-  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font-size: 14px;
   line-height: 1.6;
-  white-space: pre-wrap;
 }
 
 .answer-header {
@@ -592,7 +590,8 @@ select {
   margin-bottom: 10px;
 }
 
-.markdown-answer {
+.markdown-answer,
+.markdown-problem {
   overflow: auto;
   padding: 16px;
   border: 1px solid var(--line);
@@ -602,11 +601,13 @@ select {
   line-height: 1.65;
 }
 
-.markdown-answer > :first-child {
+.markdown-answer > :first-child,
+.markdown-problem > :first-child {
   margin-top: 0;
 }
 
-.markdown-answer > :last-child {
+.markdown-answer > :last-child,
+.markdown-problem > :last-child {
   margin-bottom: 0;
 }
 
@@ -615,17 +616,29 @@ select {
 .markdown-answer ol,
 .markdown-answer blockquote,
 .markdown-answer pre,
-.markdown-answer table {
+.markdown-answer table,
+.markdown-problem p,
+.markdown-problem ul,
+.markdown-problem ol,
+.markdown-problem blockquote,
+.markdown-problem pre,
+.markdown-problem table {
   margin: 0 0 14px;
 }
 
-.markdown-answer code {
+.markdown-problem p {
+  white-space: pre-wrap;
+}
+
+.markdown-answer code,
+.markdown-problem code {
   padding: 2px 4px;
   border-radius: 4px;
   background: #edf0f4;
 }
 
-.markdown-answer pre {
+.markdown-answer pre,
+.markdown-problem pre {
   overflow: auto;
   padding: 12px;
   border-radius: 8px;
@@ -633,30 +646,36 @@ select {
   color: #f8fafc;
 }
 
-.markdown-answer pre code {
+.markdown-answer pre code,
+.markdown-problem pre code {
   padding: 0;
   background: transparent;
 }
 
-.markdown-answer blockquote {
+.markdown-answer blockquote,
+.markdown-problem blockquote {
   padding-left: 12px;
   border-left: 3px solid var(--line);
   color: var(--muted);
 }
 
-.markdown-answer img {
+.markdown-answer img,
+.markdown-problem img {
   max-width: 100%;
   border: 1px solid var(--line);
   border-radius: 8px;
 }
 
-.markdown-answer table {
+.markdown-answer table,
+.markdown-problem table {
   width: 100%;
   border-collapse: collapse;
 }
 
 .markdown-answer th,
-.markdown-answer td {
+.markdown-answer td,
+.markdown-problem th,
+.markdown-problem td {
   padding: 8px;
   border: 1px solid var(--line);
 }

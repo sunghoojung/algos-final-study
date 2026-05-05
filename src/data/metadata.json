@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-05-01T13:15:09.069Z",
+  "generatedAt": "2026-05-05T14:56:58.288Z",
   "assignedChapters": [
     1,
     2,
@@ -127,7 +127,7 @@
       "answered": 26,
       "emptyAnswers": 0,
       "missingAnswers": 0,
-      "needsReview": 2,
+      "needsReview": 1,
       "needsFigureReview": 2
     },
     {
@@ -344,7 +344,7 @@
     "answered": 530,
     "emptyAnswers": 1,
     "missingAnswers": 44,
-    "needsReview": 7,
+    "needsReview": 6,
     "needsFigureReview": 76
   }
 }
