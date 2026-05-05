@@ -3,14 +3,16 @@ import {
   BookOpen,
   CheckCircle2,
   Circle,
+  Download,
   Eye,
   EyeOff,
   Flag,
   Filter,
   RotateCcw,
   Search,
+  Upload,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
@@ -72,6 +74,26 @@ function getProgress(progress: ProgressStore, id: string) {
   return { ...defaultProgress, ...progress[id] };
 }
 
+function isProgressStore(value: unknown): value is ProgressStore {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  return Object.values(value).every((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      return false;
+    }
+
+    const progressItem = item as Partial<ProgressStore[string]>;
+    const hasValidState =
+      typeof progressItem.done === "boolean" &&
+      typeof progressItem.flagged === "boolean" &&
+      ["unset", "low", "medium", "high"].includes(progressItem.confidence ?? "");
+
+    return hasValidState && (!progressItem.lastViewedAt || typeof progressItem.lastViewedAt === "string");
+  });
+}
+
 function App() {
   const [query, setQuery] = useState("");
   const [topicFilter, setTopicFilter] = useState("all");
@@ -81,6 +103,8 @@ function App() {
   const [selectedProblemId, setSelectedProblemId] = useState(problems[0]?.id ?? "");
   const [answerVisible, setAnswerVisible] = useState(false);
   const [progress, setProgress] = useState<ProgressStore>(() => loadProgress());
+  const [progressMessage, setProgressMessage] = useState("");
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     localStorage.setItem(storageKey, JSON.stringify(progress));
@@ -179,6 +203,50 @@ function App() {
     setFlaggedOnly(false);
   }
 
+  function exportProgress() {
+    const payload = {
+      app: "clrs-final-study",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      progress,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `clrs-final-study-progress-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setProgressMessage("Progress exported.");
+  }
+
+  async function importProgress(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(await file.text()) as unknown;
+      const importedProgress =
+        parsed && typeof parsed === "object" && "progress" in parsed
+          ? (parsed as { progress: unknown }).progress
+          : parsed;
+
+      if (!isProgressStore(importedProgress)) {
+        throw new Error("Invalid progress file.");
+      }
+
+      setProgress(importedProgress);
+      setProgressMessage("Progress imported.");
+    } catch {
+      setProgressMessage("Import failed. Choose a valid CLRS progress JSON file.");
+    } finally {
+      event.target.value = "";
+    }
+  }
+
   return (
     <div className="app">
       <header className="app-header">
@@ -190,11 +258,31 @@ function App() {
             {` ${metadata.totals.answered}`} imported answers are available.
           </p>
         </div>
-        <div className="header-stats" aria-label="Study progress">
-          <Stat label="Done" value={doneCount} />
-          <Stat label="Flagged" value={flaggedCount} />
-          <Stat label="Answers" value={metadata.totals.answered} />
-          <Stat label="Figure review" value={metadata.totals.needsFigureReview} />
+        <div className="header-tools">
+          <div className="header-stats" aria-label="Study progress">
+            <Stat label="Done" value={doneCount} />
+            <Stat label="Flagged" value={flaggedCount} />
+            <Stat label="Answers" value={metadata.totals.answered} />
+            <Stat label="Figure review" value={metadata.totals.needsFigureReview} />
+          </div>
+          <div className="progress-file-actions" aria-label="Progress file actions">
+            <button className="icon-text-button" onClick={exportProgress} type="button">
+              <Download size={17} aria-hidden="true" />
+              Export
+            </button>
+            <button className="icon-text-button" onClick={() => importInputRef.current?.click()} type="button">
+              <Upload size={17} aria-hidden="true" />
+              Import
+            </button>
+            <input
+              accept="application/json,.json"
+              className="visually-hidden"
+              onChange={importProgress}
+              ref={importInputRef}
+              type="file"
+            />
+          </div>
+          {progressMessage ? <div className="progress-message">{progressMessage}</div> : null}
         </div>
       </header>
 

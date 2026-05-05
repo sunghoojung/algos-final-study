@@ -62,6 +62,8 @@ npm run preview
 - `data/review-report.md` lists counts, parsing review flags, figure/table review flags, and missing answers.
 - Progress is stored only in browser `localStorage` under `clrs-final-study-progress-v1`.
 
+To move progress to another computer, use the app header's **Export** button to download a progress JSON file. On the other computer, run the app and use **Import** to load that JSON file into that browser.
+
 Regenerate the data after changing `textbook.pdf` or the data scripts:
 
 ```sh
